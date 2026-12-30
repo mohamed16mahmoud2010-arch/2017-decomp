@@ -585,6 +585,7 @@ static HRESULT WINAPI hook_present(IDirect3DDevice9 *dev, const RECT *src, const
 static size_t d3d_prologue_len(const uint8_t *p) {
     if (p[0] == 0x55 && p[4] == 0x8b && p[5] == 0xec) return 6;
 if (p[0] == 0x55 && p[4] == 0x8b && p[5] == 0x6c) return 8;
+    if (p[0] == 0x68) return 5;
     /* Win32 hotpatch: mov edi, edi; push ebp; mov ebp, esp (5 bytes) */
     if (p[0] == 0x8b && p[1] == 0xff && p[2] == 0x55 &&
         ((p[3] == 0x8b && p[4] == 0xec) || (p[3] == 0x89 && p[4] == 0xe5)))
