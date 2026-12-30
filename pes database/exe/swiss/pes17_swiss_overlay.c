@@ -28,6 +28,15 @@
 
 #define TEX_W 960
 #define TEX_H 600
+/* ---- PES 2017 native league-table palette (0xAARRGGBB) ---- */
+#define PAL_PANEL    0xE60A1020u /* RGB( 10, 16, 32) alpha 230 - dark translucent panel */
+#define PAL_HEADER   0xFF141F3Cu /* RGB( 20, 31, 60) header bar */
+#define PAL_RULE     0xFF3B82F6u /* RGB( 59,130,246) accent rule under header */
+#define PAL_ROW_A    0xDE0D1526u /* RGB( 13, 21, 38) row even, alpha 222 */
+#define PAL_ROW_B    0xDE101B30u /* RGB( 16, 27, 48) row odd,  alpha 222 */
+#define PAL_ROW_TOP8 0xE61B3454u /* RGB( 27, 52, 84) top-8 highlight row */
+#define PAL_TEXT     0xFFFFFFFFu /* white */
+#define PAL_LABEL    0xFF9FB3D1u /* RGB(159,179,209) column labels */
 
 /* ---------------- Types & Globals ---------------- */
 
@@ -212,8 +221,9 @@ static uint32_t zone_color(uint8_t status) {
 
 static void render_table_view(TextCtx *tc, const SwissState *st) {
     /* Outer dark-navy UCL card */
-    fill_rect(0, 0, TEX_W, TEX_H, 0xf2070e24u);
-    fill_rect(0, 0, TEX_W, 64, 0xff0e1b44u);
+    /* Outer dark translucent panel */
+ fill_rect(0, 0, TEX_W, TEX_H, PAL_PANEL);
+ fill_rect(0, 0, TEX_W, 64, PAL_HEADER);
     fill_rect(0, 62, TEX_W, 2, 0xff3b82f6u);
     draw_border(0, 0, TEX_W, TEX_H, 2, 0xff2563ebu);
 
@@ -246,43 +256,50 @@ static void render_table_view(TextCtx *tc, const SwissState *st) {
 
     SwissStanding table[SWISS_NUM_TEAMS];
     swiss_compute_standings(st, table);
+/* Two side-by-side panels: 1-18 left, 19-36 right */
+ const int col_x[2] = { 16, 488 };
+ const int col_w = 456;
+ const int hdr_y = 76;
+ const int hdr_h = 42;
+ const int row_h = 24;
 
-    /* Two side-by-side panels: 1-18 left, 19-36 right */
-    const int col_x[2] = { 16, 488 };
-    const int col_w = 456;
-    const int hdr_y = 76;
-    const int row_h = 25;
+ for (int side = 0; side < 2; ++side) {
+     int bx = col_x[side];
+     char hdr[96];
+     fill_rect(bx, hdr_y, col_w, hdr_h, PAL_HEADER);
+     draw_text(tc, tc->font_bold, bx + 8, hdr_y + 1, col_w - 16, 19, DT_LEFT, PAL_TEXT,
+               "UEFA CHAMPIONS LEAGUE - LEAGUE PHASE");
+     snprintf(hdr, sizeof(hdr), "%2s %-14s %3s %3s %3s %3s %3s %3s %4s",
+              "#", "TEAM", "PTS", "W", "L", "D", "GC", "GF", "GD");
+     draw_text(tc, tc->font_bold, bx + 8, hdr_y + 20, col_w - 16, 19, DT_LEFT, PAL_LABEL, hdr);
+     fill_rect(bx, hdr_y + hdr_h, col_w, 1, PAL_RULE);
 
-    for (int side = 0; side < 2; ++side) {
-        int bx = col_x[side];
-        fill_rect(bx, hdr_y, col_w, 24, 0xff16275au);
-        draw_text(tc, tc->font_hdr, bx + 8, hdr_y, col_w - 16, 24, DT_LEFT, 0xbfdbfau,
-                  " #  CLUB        P  W  D  L   GF:GA   GD  PTS");
+     for (int k = 0; k < 18; ++k) {
+         int idx = side * 18 + k;
+         const SwissStanding *r = &table[idx];
+         const SwissTeam *t = &st->teams[r->slot];
+         int ry = hdr_y + hdr_h + 2 + k * row_h;
 
-        for (int k = 0; k < 18; ++k) {
-            int idx = side * 18 + k;
-            const SwissStanding *r = &table[idx];
-            const SwissTeam *t = &st->teams[r->slot];
-            int ry = hdr_y + 26 + k * row_h;
+         uint32_t bg = (idx < 😎 ? PAL_ROW_TOP8 : ((k % 2 == 0) ? PAL_ROW_A : PAL_ROW_B);
+         fill_rect(bx, ry, col_w, row_h - 1, bg);
+         fill_rect(bx, ry, 4, row_h - 1, zone_color(r->qual_status));
 
-            uint32_t bg = (k % 2 == 0) ? 0xeb0d1838u : 0xeb111f48u;
-            fill_rect(bx, ry, col_w, row_h - 1, bg);
-            fill_rect(bx, ry, 4, row_h - 1, zone_color(r->qual_status));
+         if (idx == 8 || idx == 24) {
+             fill_rect(bx, ry - 1, col_w, 2, zone_color(idx == 8 ? SWISS_STATUS_R16_DIRECT : SWISS_STATUS_PO_UNSEED));
+         }
 
-            /* Subtle divider lines after 8 (R16) and 24 (Play-offs) */
-            if (idx == 8 || idx == 24) {
-                fill_rect(bx, ry - 1, col_w, 2, zone_color(idx == 8 ? SWISS_STATUS_R16_DIRECT : SWISS_STATUS_PO_UNSEED));
-            }
+         char nm[16];
+         snprintf(nm, sizeof(nm), "%.10s%s", t->name[0] ? t->name : "Club", t->is_expansion ? "*" : "");
+         char line[96];
+         snprintf(line, sizeof(line),
+                  "%2u %-14s %3u %3u %3u %3u %3u %3u %+4d",
+                  r->rank, nm,
+                  r->points, r->wins, r->losses, r->draws,
+                  r->ga, r->gf, (int)r->gd);
+         draw_text(tc, tc->font_row, bx + 8, ry, col_w - 16, row_h - 1, DT_LEFT, PAL_TEXT, line);
+     }
+ }
 
-            char nm[16];
-            snprintf(nm, sizeof(nm), "%.10s%s", t->name[0] ? t->name : "Club", t->is_expansion ? "*" : "");
-            char line[96];
-            snprintf(line, sizeof(line),
-                     "%2u  %-11s%2u %2u %2u %2u  %2u:%-2u  %+3d  %3u",
-                     r->rank, nm,
-                     r->played, r->wins, r->draws, r->losses,
-                     r->gf, r->ga, (int)r->gd, r->points);
-            draw_text(tc, tc->font_row, bx + 8, ry, col_w - 16, row_h - 1, DT_LEFT, 0xeef2ffu, line);
         }
     }
 
