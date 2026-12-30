@@ -596,6 +596,7 @@ static void apply_swiss_season(uintptr_t md) {
 }
 
 static void sync_results_and_advance(uintptr_t md) {
+    do { uint8_t *found = NULL; int scan_ok = 0; if (md && md <= UINTPTR_MAX - MD_OFF_COMPS - (uintptr_t)MAX_COMPS * COMP_STRIDE && !IsBadReadPtr((const void *)(md + MD_OFF_COMP_COUNT), sizeof(uint32_t))) { uint32_t n = *(const uint32_t *)(md + MD_OFF_COMP_COUNT); if (n > MAX_COMPS) n = MAX_COMPS; uint8_t *base = (uint8_t *)(md + MD_OFF_COMPS); scan_ok = 1; for (uint32_t i = 0; i < n; ++i) { uint8_t *rec = base + (size_t)i * COMP_STRIDE; if (IsBadReadPtr(rec, COMP_STRIDE)) { scan_ok = 0; break; } if (*(const uint16_t *)rec == 2u) { found = rec; break; } } } if (found) swiss_log("Probe: md=0x%08lx comp2=0x%08lx kind=%lu", (unsigned long)md, (unsigned long)(uintptr_t)found, (unsigned long)*(const uint32_t *)(found + 0x5C)); else swiss_log("Probe: md=0x%08lx comp2=%s", (unsigned long)md, scan_ok ? "not found" : "unreadable"); } while (0);
     if (g_state.phase == SWISS_PHASE_IDLE) return;
 
     int changed = 0;
