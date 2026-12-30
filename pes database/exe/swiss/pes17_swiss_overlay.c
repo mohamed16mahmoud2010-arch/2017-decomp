@@ -301,7 +301,6 @@ static void render_table_view(TextCtx *tc, const SwissState *st) {
  }
 
         }
-    }
 
     /* Legend bar at bottom */
     fill_rect(0, TEX_H - 42, TEX_W, 42, 0xff0c1636u);
